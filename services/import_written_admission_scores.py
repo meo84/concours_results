@@ -51,7 +51,7 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
-from config import WRITTEN_ADMISSIONS_PER_SCHOOL_PATH
+from config import InputFolder
 from models.classroom import Branch
 from services import db_utils, excel_utils
 
@@ -149,7 +149,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
 
 
 def import_written_admission_scores(year: int, branch: Branch) -> None:
-    files = excel_utils.filter_files(WRITTEN_ADMISSIONS_PER_SCHOOL_PATH, branch)
+    files = excel_utils.filter_files(InputFolder.WRITTEN_ADMISSIONS_PER_SCHOOL, branch)
 
     all_errors = []
     parsed = []  # list of (path, school_name, data_rows)

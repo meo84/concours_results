@@ -76,7 +76,7 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
-from config import ORAL_ADMISSIONS_PER_SCHOOL_PATH
+from config import InputFolder
 from models.admission import ExamFormat
 from models.classroom import Branch
 from services import db_utils, excel_utils
@@ -219,7 +219,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
 
 
 def import_oral_exam_results_and_admissions(year: int, branch: Branch) -> None:
-    files = excel_utils.filter_files(ORAL_ADMISSIONS_PER_SCHOOL_PATH, branch)
+    files = excel_utils.filter_files(InputFolder.ORAL_ADMISSIONS_PER_SCHOOL, branch)
 
     all_errors = []
     parsed = []  # list of (path, school_name, extra_headers, data_rows)

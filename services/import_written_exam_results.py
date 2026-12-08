@@ -46,7 +46,7 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
-from config import WRITTEN_EXAM_RESULTS_PATH
+from config import InputFolder
 from models.admission import ExamFormat
 from models.classroom import Branch
 from services import db_utils, excel_utils
@@ -120,7 +120,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
 
 
 def import_written_exam_results(year: int, branch: Branch) -> None:
-    files = excel_utils.filter_files(WRITTEN_EXAM_RESULTS_PATH, branch)
+    files = excel_utils.filter_files(InputFolder.WRITTEN_EXAM_RESULTS, branch)
 
     all_errors = []
     parsed = []  # list of (path, bank_name, exam_names, data_rows)

@@ -9,14 +9,8 @@ from typing import Any
 
 import openpyxl
 
-from config import (
-    INPUT_PATH,
-    ORAL_ADMISSIONS_PER_SCHOOL_PATH,
-    ORAL_STATUSES_PER_BANK_PATH,
-    WRITTEN_ADMISSIONS_PER_SCHOOL_PATH,
-    WRITTEN_EXAM_RESULTS_PATH,
-    WRITTEN_STATUSES_PER_BANK_PATH,
-)
+import config
+from config import InputFolder
 from models.classroom import Branch
 
 STUDENT_FILE_RE = re.compile(r"^students_(\d{4})\.xlsx$")
@@ -48,7 +42,7 @@ class ParsedFile:
 def find_students_files() -> dict[int, Path]:
     """Return the 'students_{year}.xlsx' files of the inputs directory by year."""
     matches = {}
-    for f in sorted(INPUT_PATH.glob("students_*.xlsx")):
+    for f in sorted(config.paths.input.glob("students_*.xlsx")):
         m = STUDENT_FILE_RE.match(f.name)
         if m:
             matches[int(m.group(1))] = f
@@ -102,7 +96,7 @@ def validate_students_input(branches: list[Branch]) -> tuple[int, Path]:
     matches = find_students_files()
     if not matches:
         raise FileNotFoundError(
-            f"No 'students_{{year}}.xlsx' file found in '{INPUT_PATH}'."
+            f"No 'students_{{year}}.xlsx' file found in '{config.paths.input}'."
         )
 
     year = choose_year(matches)
@@ -118,12 +112,12 @@ def raise_if_errors(errors: list[str], title: str = "Invalid input format") -> N
         raise ValueError(f"{title}:\n- " + "\n- ".join(errors))
 
 
-def _matching_files(folder: Path, branch: Branch) -> list[tuple[Path, str]]:
+def _matching_files(folder: InputFolder, branch: Branch) -> list[tuple[Path, str]]:
     """Return the sorted (path, name part) of the folder's files that match."""
     expected_filename = filename_patterns(branch)[folder]
 
     files = []
-    for f in folder.iterdir():
+    for f in config.paths.input_folder(folder).iterdir():
         if not f.is_file() or f.name.startswith("~$"):
             continue
 
@@ -136,26 +130,29 @@ def _matching_files(folder: Path, branch: Branch) -> list[tuple[Path, str]]:
     return sorted(files)
 
 
-def has_input_files(folder: Path, branch: Branch) -> bool:
+def has_input_files(folder: InputFolder, branch: Branch) -> bool:
     """Return True if the folder exists and contains files for the branch."""
-    return folder.is_dir() and bool(_matching_files(folder, branch))
+    return config.paths.input_folder(folder).is_dir() and bool(
+        _matching_files(folder, branch)
+    )
 
 
-def filter_files(folder: Path, branch: Branch) -> list[tuple[Path, str]]:
+def filter_files(folder: InputFolder, branch: Branch) -> list[tuple[Path, str]]:
     """Return the sorted (path, name part) of the folder's files for the branch.
 
     Raises FileNotFoundError if the folder is missing or has no matching file.
     """
-    if not folder.exists() or not folder.is_dir():
+    directory = config.paths.input_folder(folder)
+    if not directory.is_dir():
         raise FileNotFoundError(
-            f"Missing input folder: {folder}. Please create it and add the results "
+            f"Missing input folder: {directory}. Please create it and add the results "
             "files."
         )
     files = _matching_files(folder, branch)
 
     if not files:
         raise FileNotFoundError(
-            f"Please add the results files to the input folder {folder}. "
+            f"Please add the results files to the input folder {directory}. "
             f"Expected file names: {filename_patterns(branch)[folder].example}"
         )
 
@@ -206,11 +203,11 @@ def validate_non_empty_file(rows: list[tuple], path_name: str) -> str | None:
 
 
 @cache
-def filename_patterns(branch: Branch) -> dict[Path, FilenamePattern]:
+def filename_patterns(branch: Branch) -> dict[InputFolder, FilenamePattern]:
     """Return the expected file name pattern of each input folder for a branch."""
     b = re.escape(branch)
     return {
-        WRITTEN_STATUSES_PER_BANK_PATH: FilenamePattern(
+        InputFolder.WRITTEN_STATUSES_PER_BANK: FilenamePattern(
             pattern=re.compile(
                 rf"^Statuts\s+pour\s+l_admissibilité\s+de\s+la\s+classe\s+{b}-{b}"
                 rf"\s+pour\s+la\s+banque\s+"
@@ -222,7 +219,7 @@ def filename_patterns(branch: Branch) -> dict[Path, FilenamePattern]:
                 f"pour la banque Banque {{bank_name}} {b}...xlsx"
             ),
         ),
-        WRITTEN_EXAM_RESULTS_PATH: FilenamePattern(
+        InputFolder.WRITTEN_EXAM_RESULTS: FilenamePattern(
             pattern=re.compile(
                 rf"^Résultats\s+de\s+la\s+classe\s+{b}-{b}\s+pour\s+la\s+Banque\s+"
                 rf"(?P<bank_name>.+)\s+{b}(?P<suffix>.*)\.xlsx$"
@@ -233,7 +230,7 @@ def filename_patterns(branch: Branch) -> dict[Path, FilenamePattern]:
                 f"pour la Banque {{bank_name}} {b}...xlsx"
             ),
         ),
-        WRITTEN_ADMISSIONS_PER_SCHOOL_PATH: FilenamePattern(
+        InputFolder.WRITTEN_ADMISSIONS_PER_SCHOOL: FilenamePattern(
             pattern=re.compile(
                 rf"^R[eé]sultats\s+de\s+l_admissibilit[eé]\s+pour\s+le\s+"
                 rf"(?P<school_name>.+)\s+de\s+{b}(?P<suffix>.*)\.xlsx$"
@@ -243,7 +240,7 @@ def filename_patterns(branch: Branch) -> dict[Path, FilenamePattern]:
                 f"Résultats de l_admissibilité pour le {{school_name}} de {b}...xlsx"
             ),
         ),
-        ORAL_STATUSES_PER_BANK_PATH: FilenamePattern(
+        InputFolder.ORAL_STATUSES_PER_BANK: FilenamePattern(
             pattern=re.compile(
                 rf"^Statuts\s+pour\s+l_admission\s+de\s+la\s+classe\s+{b}-{b}"
                 rf"\s+pour\s+la\s+banque\s+"
@@ -255,7 +252,7 @@ def filename_patterns(branch: Branch) -> dict[Path, FilenamePattern]:
                 f"pour la banque Banque {{bank_name}} {b}...xlsx"
             ),
         ),
-        ORAL_ADMISSIONS_PER_SCHOOL_PATH: FilenamePattern(
+        InputFolder.ORAL_ADMISSIONS_PER_SCHOOL: FilenamePattern(
             pattern=re.compile(
                 rf"^R[eé]sultats\s+de\s+l_admission\s+pour\s+le\s+"
                 rf"(?P<school_name>.+)\s+de\s+{b}(?P<suffix>.*)\.xlsx$"

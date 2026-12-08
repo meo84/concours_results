@@ -73,7 +73,8 @@ The order matters because later steps depend on rows created by earlier ones:
 
 ### Input files
 
-- Files are selected by the per-branch `FilenamePattern`s in `excel_utils.filename_patterns`, and names that don't match are silently ignored. The pattern's regex captures the bank or school name from the file name. Names are NFC-normalized first because macOS can return decomposed accents.
+- Every database, input and output path comes from `config.paths` (a `Paths` object, swappable as a whole). Read it as `config.paths.<x>` at call time, never `from config import paths`, which would copy it at import. Input folders are named by the `config.InputFolder` enum and resolved with `config.paths.input_folder`.
+- Files are selected by the per-branch `FilenamePattern`s in `excel_utils.filename_patterns`, keyed by `InputFolder`, and names that don't match are silently ignored. The pattern's regex captures the bank or school name from the file name. Names are NFC-normalized first because macOS can return decomposed accents.
 - The students workbook has one sheet per branch. `validate_students_input` requires its sheets to exactly match the branches being run: all of `PC`, `MP` and `PSI` with no `--branch`, and only that branch's sheet with `--branch`.
 - If several `students_{year}.xlsx` files exist, `main.py` prompts for the year on stdin.
 
