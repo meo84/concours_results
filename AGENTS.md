@@ -29,7 +29,18 @@ ruff check
 ruff format --check
 ```
 
-There is no test suite.
+Tests (CI runs them on pushes to `main` and on PRs):
+```bash
+pytest
+```
+
+## Tests
+
+From now on the project follows TDD: write a failing test, then the code. In every test file and group, error and edge cases come first and the happy path last.
+
+- `tests/conftest.py` has an autouse `data_dir` fixture that points `config.paths` at a fresh `tmp_path` root with an initialized database and empty `db/` and `output/` folders. It is autouse so that no test can reach the real `db/concours_results.db`, `input/` or `output/`.
+- Fixture input trees live in `tests/fixtures/<name>/input`, and `tests/fixtures/README.md` describes their data. They are committed, so they must contain only made-up student names.
+- `tests/helpers.py` has the shared helpers, imported as `from tests.helpers import ...`: `copy_fixture_input` copies a fixture input tree into the test root, and `sheet_values` reads a summary sheet's cell values.
 
 ## Library documentation
 
@@ -42,6 +53,7 @@ Append a version to the ID (`/org/project/<version>`) only when Context7 has one
 | Python (language and standard library) | `/python/cpython` | versioned, e.g. `3.14` | Covers `sqlite3`, `enum.StrEnum`, `dataclasses`, `argparse`, `unicodedata`. `requires-python` is `>=3.11`, so check "Added in version" notes before using newer features. |
 | openpyxl | `/websites/openpyxl_readthedocs_io_en_stable` | latest only | Reads the input `.xlsx` files and writes the summary workbook (`openpyxl.styles`, `openpyxl.utils`). |
 | SQLite | `/websites/sqlite_docs` | latest only | SQL dialect of `db/init_db.py`: `CREATE ... IF NOT EXISTS`, the `updated_at` triggers, indexes. |
+| pytest | `/pytest-dev/pytest` | latest only | Test runner and fixtures (`tmp_path`, `monkeypatch`, `capsys`). We pin `pytest~=9.1`. |
 | Ruff | `/websites/astral_sh_ruff` | latest only | Rule codes and `[tool.ruff]` settings. We pin `ruff~=0.16.8`. |
 
 ## Architecture
