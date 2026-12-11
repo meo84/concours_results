@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from config import ORAL_ADMISSIONS_PER_SCHOOL_PATH, ORAL_STATUSES_PER_BANK_PATH
+from config import InputFolder
 from db.init_db import init_db
 from models.classroom import Branch
 from services import excel_utils
@@ -35,7 +35,10 @@ def process_oral_results(year: int, branch: Branch) -> None:
 def process_results(year: int, students_path: Path, branch: Branch) -> None:
     import_classroom_students(year, students_path, branch)
     process_written_results(year, branch)
-    oral_folders = (ORAL_STATUSES_PER_BANK_PATH, ORAL_ADMISSIONS_PER_SCHOOL_PATH)
+    oral_folders = (
+        InputFolder.ORAL_STATUSES_PER_BANK,
+        InputFolder.ORAL_ADMISSIONS_PER_SCHOOL,
+    )
     if all(excel_utils.has_input_files(folder, branch) for folder in oral_folders):
         process_oral_results(year, branch)
     else:

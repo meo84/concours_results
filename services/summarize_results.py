@@ -20,7 +20,7 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from config import OUTPUT_PATH
+import config
 from models.admission import ExamFormat, Status
 from models.classroom import Branch
 from services import db_utils
@@ -438,7 +438,7 @@ def summarize_results(year: int, branch: Branch) -> Path:
     Raises ValueError if no classroom exists for that year and branch.
     Returns the Path to the file written.
     """
-    output_path = OUTPUT_PATH / f"Summary_{branch}_{year}.xlsx"
+    output_path = config.paths.output / f"Summary_{branch}_{year}.xlsx"
 
     with db_utils.transaction() as conn:
         classroom_id = db_utils.get_classroom_id_by_year(conn, year, branch)

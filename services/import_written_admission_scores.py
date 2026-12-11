@@ -51,7 +51,7 @@ import argparse
 from dataclasses import dataclass
 from pathlib import Path
 
-from config import WRITTEN_ADMISSIONS_PER_SCHOOL_PATH
+from config import InputFolder
 from models.classroom import Branch
 from services import db_utils, excel_utils
 
@@ -72,14 +72,19 @@ class ScoreRow:
 
 
 def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
+    """Read the file at path and return validate_rows of its rows."""
+    return validate_rows(excel_utils.read_xlsx_rows(path), path.name)
+
+
+def validate_rows(all_rows: list[tuple], filename: str) -> excel_utils.ParsedFile:
     """Return a ParsedFile whose rows are ScoreRow (it has no headers).
 
     On any format error, rows is None.
     """
+    all_rows = excel_utils.pad_rows(all_rows)
     errors = []
-    all_rows = excel_utils.read_xlsx_rows(path)
 
-    empty_file_error = excel_utils.validate_non_empty_file(all_rows, path.name)
+    empty_file_error = excel_utils.validate_non_empty_file(all_rows, filename)
     if empty_file_error:
         return excel_utils.ParsedFile(errors=[empty_file_error])
 
@@ -88,7 +93,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
     expected_count = len(EXPECTED_STRICT_HEADERS) + len(EXPECTED_LOOSE_HEADERS)
     if len(normalized_headers) < expected_count:
         errors.append(
-            f"{path.name}: expected at least {expected_count} columns starting with "
+            f"{filename}: expected at least {expected_count} columns starting with "
             f"{EXPECTED_STRICT_HEADERS + EXPECTED_LOOSE_HEADERS}, found "
             f"{normalized_headers}."
         )
@@ -97,7 +102,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
     strict_actual = normalized_headers[: len(EXPECTED_STRICT_HEADERS)]
     if strict_actual != EXPECTED_STRICT_HEADERS:
         errors.append(
-            f"{path.name}: expected first headers {EXPECTED_STRICT_HEADERS}, found "
+            f"{filename}: expected first headers {EXPECTED_STRICT_HEADERS}, found "
             f"{strict_actual}."
         )
         return excel_utils.ParsedFile(errors=errors)
@@ -108,7 +113,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
     for expected, actual in zip(EXPECTED_LOOSE_HEADERS, loose_actual):
         if db_utils.normalize_name(actual or "") != db_utils.normalize_name(expected):
             errors.append(
-                f"{path.name}: expected header {expected!r} (loose match), found "
+                f"{filename}: expected header {expected!r} (loose match), found "
                 f"{actual!r}."
             )
     if errors:
@@ -116,16 +121,18 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
 
     data_rows = []
     for row_idx, row in enumerate(all_rows[1:], start=2):
-        last_name = row[1] if len(row) > 1 else None
-        first_name = row[2] if len(row) > 2 else None
-        written_status = row[3] if len(row) > 3 else None
-        written_points = row[4] if len(row) > 4 else None
-        written_average = row[5] if len(row) > 5 else None
+        (
+            last_name,
+            first_name,
+            written_status,
+            written_points,
+            written_average,
+        ) = row[1:6]
 
         if last_name is None and first_name is None:
             continue  # skip fully blank rows
         name_columns_error = excel_utils.validate_name_columns(
-            row_idx, last_name, first_name, path.name
+            row_idx, last_name, first_name, filename
         )
         if name_columns_error:
             errors.append(name_columns_error)
@@ -148,100 +155,133 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
     return excel_utils.ParsedFile(rows=data_rows)
 
 
+@dataclass(frozen=True)
+class ScoresSummary:
+    """What write_written_admission_scores did, and its warnings."""
+
+    students_created: int
+    students_skipped: int
+    classroom_students_created: int
+    classroom_students_skipped: int
+    admissions_created: int
+    admissions_updated: int
+    rows_skipped_blank: int
+    warnings: tuple[str, ...]
+
+
+def write_written_admission_scores(
+    conn, classroom_id: int, files: list[tuple[str, str, list]]
+) -> ScoresSummary:
+    """Write parsed files to the database and return the counts and warnings.
+
+    files is a list of (file_name, school_name, rows) where rows are ScoreRow.
+    A file whose school isn't found is skipped with a warning.
+    """
+    school_cache = {}
+    school_not_found_warnings = []
+    students_created = 0
+    students_skipped = 0
+    classroom_students_created = 0
+    classroom_students_skipped = 0
+    admissions_created = 0
+    admissions_updated = 0
+    rows_skipped_blank = 0
+
+    for file_name, school_name, data_rows in files:
+        school_id = db_utils.find_school_by_name(conn, school_name, school_cache)
+        if school_id is None:
+            school_not_found_warnings.append(
+                f"{file_name}: no school found matching {school_name!r}. File skipped."
+            )
+            continue
+
+        for row in data_rows:
+            if (
+                row.written_status is None
+                and row.written_points is None
+                and row.written_average is None
+            ):
+                rows_skipped_blank += 1
+                continue
+
+            student_id, created = db_utils.get_or_create_student(
+                conn, row.first_name, row.last_name
+            )
+            if created:
+                students_created += 1
+            else:
+                students_skipped += 1
+
+            classroom_student_id, created = db_utils.get_or_create_classroom_student(
+                conn, classroom_id, student_id
+            )
+            if created:
+                classroom_students_created += 1
+            else:
+                classroom_students_skipped += 1
+
+            written_status_value = (
+                str(row.written_status).strip()
+                if row.written_status is not None
+                else None
+            )
+            _, created = db_utils.upsert_admission_written_result(
+                conn,
+                classroom_student_id,
+                school_id,
+                written_status_value,
+                row.written_points,
+                row.written_average,
+            )
+            if created:
+                admissions_created += 1
+            else:
+                admissions_updated += 1
+
+    return ScoresSummary(
+        students_created=students_created,
+        students_skipped=students_skipped,
+        classroom_students_created=classroom_students_created,
+        classroom_students_skipped=classroom_students_skipped,
+        admissions_created=admissions_created,
+        admissions_updated=admissions_updated,
+        rows_skipped_blank=rows_skipped_blank,
+        warnings=tuple(school_not_found_warnings),
+    )
+
+
 def import_written_admission_scores(year: int, branch: Branch) -> None:
-    files = excel_utils.filter_files(WRITTEN_ADMISSIONS_PER_SCHOOL_PATH, branch)
+    files = excel_utils.filter_files(InputFolder.WRITTEN_ADMISSIONS_PER_SCHOOL, branch)
 
     all_errors = []
-    parsed = []  # list of (path, school_name, data_rows)
+    parsed = []  # list of (file_name, school_name, data_rows)
     for path, school_name in files:
         result = validate_and_read_file(path)
         if result.errors:
             all_errors.extend(result.errors)
         else:
-            parsed.append((path, school_name, result.rows))
+            parsed.append((path.name, school_name, result.rows))
 
     excel_utils.raise_if_errors(all_errors)
 
     with db_utils.transaction() as conn:
         classroom_id = db_utils.get_classroom_id_by_year(conn, year, branch)
         print(f"Using classroom for year {year} (id={classroom_id})")
-
-        school_cache = {}
-        school_not_found_warnings = []
-        students_created = 0
-        students_skipped = 0
-        classroom_students_created = 0
-        classroom_students_skipped = 0
-        admissions_created = 0
-        admissions_updated = 0
-        rows_skipped_blank = 0
-
-        for path, school_name, data_rows in parsed:
-            school_id = db_utils.find_school_by_name(conn, school_name, school_cache)
-            if school_id is None:
-                school_not_found_warnings.append(
-                    f"{path.name}: no school found matching {school_name!r}. File "
-                    "skipped."
-                )
-                continue
-
-            for row in data_rows:
-                if (
-                    row.written_status is None
-                    and row.written_points is None
-                    and row.written_average is None
-                ):
-                    rows_skipped_blank += 1
-                    continue
-
-                student_id, created = db_utils.get_or_create_student(
-                    conn, row.first_name, row.last_name
-                )
-                if created:
-                    students_created += 1
-                else:
-                    students_skipped += 1
-
-                classroom_student_id, created = (
-                    db_utils.get_or_create_classroom_student(
-                        conn, classroom_id, student_id
-                    )
-                )
-                if created:
-                    classroom_students_created += 1
-                else:
-                    classroom_students_skipped += 1
-
-                written_status_value = (
-                    str(row.written_status).strip()
-                    if row.written_status is not None
-                    else None
-                )
-                _, created = db_utils.upsert_admission_written_result(
-                    conn,
-                    classroom_student_id,
-                    school_id,
-                    written_status_value,
-                    row.written_points,
-                    row.written_average,
-                )
-                if created:
-                    admissions_created += 1
-                else:
-                    admissions_updated += 1
+        result = write_written_admission_scores(conn, classroom_id, parsed)
 
     print(
         f"\nDone. {len(parsed)} file(s) processed.\n"
-        f"Students created: {students_created}, skipped: {students_skipped}.\n"
-        f"Classroom students created: {classroom_students_created}, skipped: "
-        f"{classroom_students_skipped}.\n"
-        f"Admissions created: {admissions_created}, updated: {admissions_updated}.\n"
-        f"Rows skipped (no data): {rows_skipped_blank}."
+        f"Students created: {result.students_created}, "
+        f"skipped: {result.students_skipped}.\n"
+        f"Classroom students created: {result.classroom_students_created}, skipped: "
+        f"{result.classroom_students_skipped}.\n"
+        f"Admissions created: {result.admissions_created}, "
+        f"updated: {result.admissions_updated}.\n"
+        f"Rows skipped (no data): {result.rows_skipped_blank}."
     )
-
-    if school_not_found_warnings:
+    if result.warnings:
         print("\nWarnings:")
-        for w in school_not_found_warnings:
+        for w in result.warnings:
             print(f"- {w}")
 
 
