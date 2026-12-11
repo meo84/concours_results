@@ -25,6 +25,26 @@ Every fixture uses the bank "Centrale" and its schools "Centrale Lyon" and
 "Centrale Nantes". A test that needs an unknown bank or school, or a second one,
 uses "Mines-Ponts" and "Mines Paris" in code.
 
+## What is a workbook and what is not
+
+Workbooks are committed only where reading the file itself matters. Parsing is
+tested on lists of tuples (`validate_rows`) and database writes on the row
+dataclasses (`write_<step>`), so the importer tests build their rows in code.
+A test that needs a small invalid or empty file writes it into its temporary
+root with `write_workbook` in `tests/helpers.py`.
+
+## `invalid/import_classroom_students/input`
+
+`import_classroom_students` reads the workbook directly.
+- `students_wrong_headers.xlsx`: the PC sheet has the headers Nom, Prenom and no
+  Redoublant.
+- `students_missing_name.xlsx`: a row with a Nom and no Prénom.
+
+## `edge/import_classroom_students/input`
+
+Alice marked `r` (lowercase), a blank row, names and flags padded with spaces
+(` Bob ` with `R `), and Chloé with `oui`, which is not a redoublant.
+
 ## `edge/unsized_sheets/input`
 
 A written statuses file `(unsized)` saved without the sheet size (`<dimension>`),
