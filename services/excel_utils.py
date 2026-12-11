@@ -160,12 +160,19 @@ def filter_files(folder: InputFolder, branch: Branch) -> list[tuple[Path, str]]:
 
 
 def read_xlsx_rows(path: Path) -> list[tuple]:
-    """Read the first worksheet and return all rows."""
+    """Read the first worksheet and return all rows, padded to the widest row.
+
+    In read-only mode, openpyxl ends each row at its last non-empty cell when
+    the sheet doesn't record its size, which some exports leave out.
+    """
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
-        return list(wb.worksheets[0].iter_rows(values_only=True))
+        rows = list(wb.worksheets[0].iter_rows(values_only=True))
     finally:
         wb.close()
+
+    width = max((len(row) for row in rows), default=0)
+    return [row + (None,) * (width - len(row)) for row in rows]
 
 
 def normalize_header_row(row) -> list[str | None]:

@@ -116,11 +116,13 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
 
     data_rows = []
     for row_idx, row in enumerate(all_rows[1:], start=2):
-        last_name = row[1] if len(row) > 1 else None
-        first_name = row[2] if len(row) > 2 else None
-        written_status = row[3] if len(row) > 3 else None
-        written_points = row[4] if len(row) > 4 else None
-        written_average = row[5] if len(row) > 5 else None
+        (
+            last_name,
+            first_name,
+            written_status,
+            written_points,
+            written_average,
+        ) = row[1:6]
 
         if last_name is None and first_name is None:
             continue  # skip fully blank rows

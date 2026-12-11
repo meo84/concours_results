@@ -90,8 +90,7 @@ def validate_and_read_file(path: Path, branch: Branch) -> excel_utils.ParsedFile
     n_schools = len(school_names)
     data_rows = []
     for row_idx, row in enumerate(all_rows[1:], start=2):
-        last_name = row[1] if len(row) > 1 else None
-        first_name = row[2] if len(row) > 2 else None
+        last_name, first_name = row[1:3]
         if last_name is None and first_name is None:
             continue  # skip fully blank rows
         name_columns_error = excel_utils.validate_name_columns(
@@ -100,9 +99,7 @@ def validate_and_read_file(path: Path, branch: Branch) -> excel_utils.ParsedFile
         if name_columns_error:
             errors.append(name_columns_error)
             continue
-        written_status = list(row[3 : 3 + n_schools]) + [None] * max(
-            0, n_schools - len(row[3:])
-        )
+        written_status = list(row[3 : 3 + n_schools])
         data_rows.append(
             WrittenStatusRow(
                 row_idx,

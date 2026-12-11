@@ -402,6 +402,14 @@ class TestValidateStudentSheets:
 
 
 class TestReadXlsxRows:
+    def test_rows_of_a_sheet_without_a_size_are_padded_to_the_header(self):
+        path = next((FIXTURES / "edge" / "unsized_sheets").rglob("*Statuts*.xlsx"))
+
+        rows = read_xlsx_rows(path)
+
+        assert rows[2] == (2, None, None, None, None)
+        assert rows[3] == (3, "Durand", "Chloé", "non admissible", None)
+
     def test_only_the_first_sheet_is_read(self, tmp_path):
         workbook = openpyxl.Workbook()
         workbook.active.append(["first", 1])

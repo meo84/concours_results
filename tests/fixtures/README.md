@@ -24,3 +24,10 @@ Nantes and NC at Lyon, Chloé NA at both.
 Every fixture uses the bank "Centrale" and its schools "Centrale Lyon" and
 "Centrale Nantes". A test that needs an unknown bank or school, or a second one,
 uses "Mines-Ponts" and "Mines Paris" in code.
+
+## `edge/unsized_sheets/input`
+
+A written statuses file `(unsized)` saved without the sheet size (`<dimension>`),
+as some exports do, so openpyxl returns rows that stop at their last non-empty
+cell. It has a row holding only its Numéro, and Chloé's Centrale Nantes cell left
+empty.

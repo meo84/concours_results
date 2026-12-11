@@ -173,13 +173,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
 
     data_rows = []
     for row_idx, row in enumerate(all_rows[1:], start=2):
-        last_name = row[1] if len(row) > 1 else None
-        first_name = row[2] if len(row) > 2 else None
-        oral_status = row[3] if len(row) > 3 else None
-        rank = row[4] if len(row) > 4 else None
-        total = row[5] if len(row) > 5 else None
-        average = row[6] if len(row) > 6 else None
-        total_oral = row[7] if len(row) > 7 else None
+        last_name, first_name, oral_status, rank, total, average, total_oral = row[1:8]
         # row[8] is 'total écrit' — validated but its value isn't read here.
         # The oral_points fallback formula uses the admissions row's
         # existing written_points (set earlier by import_admissions.py),
@@ -196,7 +190,6 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
             continue
 
         extra_values = list(row[N_VALIDATED_COLUMNS : N_VALIDATED_COLUMNS + n_extra])
-        extra_values += [None] * max(0, n_extra - len(extra_values))
 
         data_rows.append(
             OralRow(
