@@ -88,12 +88,12 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
         )
         return excel_utils.ParsedFile(errors=errors)
 
-    exam_names = [h for h in normalized_headers[3:] if h]
+    columns = excel_utils.named_columns(normalized_headers, 3)
+    exam_names = [name for _, name in columns]
     if not exam_names:
         errors.append(f"{path.name}: no exam columns found after 'Prénom'.")
         return excel_utils.ParsedFile(errors=errors)
 
-    n_exams = len(exam_names)
     data_rows = []
     for row_idx, row in enumerate(all_rows[1:], start=2):
         last_name, first_name = row[1:3]
@@ -105,7 +105,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
         if name_columns_error:
             errors.append(name_columns_error)
             continue
-        points = list(row[3 : 3 + n_exams])
+        points = [row[i] for i, _ in columns]
         data_rows.append(
             ExamResultsRow(
                 row_idx, str(last_name).strip(), str(first_name).strip(), points

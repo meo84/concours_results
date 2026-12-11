@@ -185,6 +185,15 @@ def normalize_header_row(row) -> list[str | None]:
     return [str(header).strip() if header is not None else None for header in headers]
 
 
+def named_columns(headers: list[str | None], start: int) -> list[tuple[int, str]]:
+    """Return (index, header) of each non-blank header from `start` on.
+
+    Values are then read by index, so a blank spacer column is skipped without
+    shifting the columns after it.
+    """
+    return [(i, h) for i, h in enumerate(headers) if i >= start and h]
+
+
 def validate_name_columns(
     row_idx: int,
     last_name,

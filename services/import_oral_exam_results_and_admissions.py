@@ -168,8 +168,8 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
     if errors:
         return excel_utils.ParsedFile(errors=errors)
 
-    extra_headers = [h for h in normalized_headers[N_VALIDATED_COLUMNS:] if h]
-    n_extra = len(extra_headers)
+    extra_columns = excel_utils.named_columns(normalized_headers, N_VALIDATED_COLUMNS)
+    extra_headers = [name for _, name in extra_columns]
 
     data_rows = []
     for row_idx, row in enumerate(all_rows[1:], start=2):
@@ -189,7 +189,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
             errors.append(name_columns_error)
             continue
 
-        extra_values = list(row[N_VALIDATED_COLUMNS : N_VALIDATED_COLUMNS + n_extra])
+        extra_values = [row[i] for i, _ in extra_columns]
 
         data_rows.append(
             OralRow(

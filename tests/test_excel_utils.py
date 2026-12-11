@@ -13,6 +13,7 @@ from services.excel_utils import (
     filter_files,
     find_students_files,
     has_input_files,
+    named_columns,
     normalize_header_row,
     raise_if_errors,
     read_xlsx_rows,
@@ -213,6 +214,21 @@ class TestHasInputFiles:
         make_input_folder(data_dir, folder, valid_name(folder))
 
         assert has_input_files(folder, Branch.PC)
+
+
+class TestNamedColumns:
+    def test_blank_headers_are_skipped_keeping_the_index_of_later_columns(self):
+        headers = ["Numéro", "Nom", "Prénom", "Centrale Lyon", None, "", "Mines Paris"]
+
+        assert named_columns(headers, 3) == [(3, "Centrale Lyon"), (6, "Mines Paris")]
+
+    def test_without_named_columns_from_start_returns_nothing(self):
+        assert named_columns(["Numéro", "Nom", "Prénom", None], 3) == []
+
+    def test_returns_the_index_and_header_of_each_column_from_start(self):
+        headers = ["Numéro", "Nom", "Prénom", "Maths 1", "Physique"]
+
+        assert named_columns(headers, 3) == [(3, "Maths 1"), (4, "Physique")]
 
 
 class TestNormalizeHeaderRow:
