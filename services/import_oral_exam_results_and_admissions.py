@@ -73,6 +73,7 @@ Usage:
 """
 
 import argparse
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -136,13 +137,17 @@ def _is_effectively_empty(all_rows) -> bool:
 
 
 def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
+    """Read the file at path and return validate_rows of its rows."""
+    return validate_rows(excel_utils.read_xlsx_rows(path), path.name)
+
+
+def validate_rows(all_rows: list[tuple], filename: str) -> excel_utils.ParsedFile:
     """Return a ParsedFile with the exam column names as headers.
 
     rows is a list of OralRow whose extra_values are aligned with the headers.
     On any format error, rows is None. A genuinely empty file has is_empty set.
     """
-    all_rows = excel_utils.read_xlsx_rows(path)
-
+    all_rows = excel_utils.pad_rows(all_rows)
     if _is_effectively_empty(all_rows):
         return excel_utils.ParsedFile(is_empty=True)
 
@@ -152,7 +157,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
 
     if len(normalized_headers) < N_VALIDATED_COLUMNS:
         errors.append(
-            f"{path.name}: expected at least {N_VALIDATED_COLUMNS} columns starting "
+            f"{filename}: expected at least {N_VALIDATED_COLUMNS} columns starting "
             "with "
             f"{EXPECTED_HEADERS}, found {normalized_headers}."
         )
@@ -162,7 +167,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
     for expected, actual in zip(EXPECTED_HEADERS, actual_headers):
         if db_utils.normalize_name(actual or "") != db_utils.normalize_name(expected):
             errors.append(
-                f"{path.name}: expected header {expected!r} (loose match), found "
+                f"{filename}: expected header {expected!r} (loose match), found "
                 f"{actual!r}."
             )
     if errors:
@@ -183,7 +188,7 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
         if last_name is None and first_name is None:
             continue  # skip fully blank rows
         name_columns_error = excel_utils.validate_name_columns(
-            row_idx, last_name, first_name, path.name
+            row_idx, last_name, first_name, filename
         )
         if name_columns_error:
             errors.append(name_columns_error)
@@ -211,11 +216,168 @@ def validate_and_read_file(path: Path) -> excel_utils.ParsedFile:
     return excel_utils.ParsedFile(headers=extra_headers, rows=data_rows)
 
 
+@dataclass(frozen=True)
+class OralResultsSummary:
+    """What write_oral_exam_results_and_admissions did, and what it skipped."""
+
+    admissions_updated: int
+    exams_created: int
+    exams_skipped: int
+    results_created: int
+    results_skipped: int
+    school_warnings: tuple[str, ...]
+    row_errors: tuple[str, ...]
+
+
+def _write_exam_columns(
+    conn,
+    exam_names: list[str],
+    resolved_rows: list[ResolvedOralRow],
+    bank_id: int,
+    exam_cache: dict,
+) -> Counter:
+    """Create each exam with points in its column, and the points of each row.
+
+    Returns the counts of exams and exam results created and skipped. Prints a
+    line for each exam created.
+    """
+    counts = Counter()
+    for col_idx, exam_name in enumerate(exam_names):
+        column_values = [r.row.extra_values[col_idx] for r in resolved_rows]
+        if all(v is None for v in column_values):
+            continue
+
+        exam_id, created = db_utils.get_or_create_exam(
+            conn, exam_name, bank_id, FORMAT, exam_cache
+        )
+        if created:
+            counts["exams_created"] += 1
+            print(
+                f"Created exam: {exam_name!r} (id={exam_id}, "
+                f"bank_id={bank_id}, format={FORMAT})"
+            )
+        else:
+            counts["exams_skipped"] += 1
+
+        for resolved in resolved_rows:
+            points = resolved.row.extra_values[col_idx]
+            if points is None:
+                continue
+            _, created = db_utils.get_or_create_exam_result(
+                conn, resolved.classroom_student_id, exam_id, points
+            )
+            if created:
+                counts["results_created"] += 1
+            else:
+                counts["results_skipped"] += 1
+    return counts
+
+
+def write_oral_exam_results_and_admissions(
+    conn, classroom_id: int, files: list[tuple[str, str, list[str], list]]
+) -> OralResultsSummary:
+    """Update admissions and create oral exam results, then return the outcome.
+
+    files is a list of (file_name, school_name, extra_headers, rows) where rows
+    are OralRow. A file whose school isn't found is skipped with a warning, and
+    rows without a matching student or classroom student are reported in
+    row_errors. Prints a line for each exam created.
+    """
+    school_cache = {}
+    exam_cache = {}
+    school_not_found_warnings = []
+    row_errors = []
+    admissions_updated = 0
+    exam_counts = Counter()
+
+    for file_name, school_name, extra_headers, data_rows in files:
+        school_id = db_utils.find_school_by_name(conn, school_name, school_cache)
+        if school_id is None:
+            school_not_found_warnings.append(
+                f"{file_name}: no school found matching {school_name!r}. File skipped."
+            )
+            continue
+
+        bank_id = db_utils.get_school_bank_id(conn, school_id)
+
+        # Resolve classroom_student_id per row; rows that fail are excluded
+        # from both the admissions update and the exam results creation.
+        resolved_rows: list[ResolvedOralRow] = []
+        for row in data_rows:
+            student_id = db_utils.find_student_by_name(
+                conn, row.first_name, row.last_name
+            )
+            if student_id is None:
+                row_errors.append(
+                    f"{file_name} row {row.row_idx}: no student found for "
+                    f"{row.first_name!r} {row.last_name!r}. Row skipped."
+                )
+                continue
+
+            classroom_student_id = db_utils.find_classroom_student(
+                conn, classroom_id, student_id
+            )
+            if classroom_student_id is None:
+                row_errors.append(
+                    f"{file_name} row {row.row_idx}: no classroom_student "
+                    "found for "
+                    f"{row.first_name!r} {row.last_name!r} in classroom "
+                    f"{classroom_id}. Row skipped."
+                )
+                continue
+
+            resolved_rows.append(ResolvedOralRow(row, classroom_student_id))
+
+            admission = db_utils.find_admission(conn, classroom_student_id, school_id)
+            if admission is None:
+                row_errors.append(
+                    f"{file_name} row {row.row_idx}: no admissions record "
+                    "found for "
+                    f"{row.first_name!r} {row.last_name!r} at "
+                    f"school_id={school_id}. "
+                    f"Admissions update skipped for this row."
+                )
+                continue
+
+            admission_id, written_points = admission
+            if row.total_oral is not None:
+                oral_points = row.total_oral
+            elif row.total is not None and written_points is not None:
+                oral_points = row.total - written_points
+            else:
+                oral_points = None
+
+            db_utils.update_admission(
+                conn,
+                admission_id,
+                oral_status=row.oral_status,
+                rank=row.rank,
+                total_points=row.total,
+                average=row.average,
+                oral_points=oral_points,
+            )
+            admissions_updated += 1
+
+        exam_counts += _write_exam_columns(
+            conn, extra_headers, resolved_rows, bank_id, exam_cache
+        )
+
+    return OralResultsSummary(
+        admissions_updated=admissions_updated,
+        exams_created=exam_counts["exams_created"],
+        exams_skipped=exam_counts["exams_skipped"],
+        results_created=exam_counts["results_created"],
+        results_skipped=exam_counts["results_skipped"],
+        school_warnings=tuple(school_not_found_warnings),
+        row_errors=tuple(row_errors),
+    )
+
+
 def import_oral_exam_results_and_admissions(year: int, branch: Branch) -> None:
     files = excel_utils.filter_files(InputFolder.ORAL_ADMISSIONS_PER_SCHOOL, branch)
 
     all_errors = []
-    parsed = []  # list of (path, school_name, extra_headers, data_rows)
+    parsed = []  # list of (file_name, school_name, extra_headers, data_rows)
     skipped_empty = 0
     for path, school_name in files:
         result = validate_and_read_file(path)
@@ -225,141 +387,32 @@ def import_oral_exam_results_and_admissions(year: int, branch: Branch) -> None:
         if result.errors:
             all_errors.extend(result.errors)
         else:
-            parsed.append((path, school_name, result.headers, result.rows))
+            parsed.append((path.name, school_name, result.headers, result.rows))
 
     excel_utils.raise_if_errors(all_errors)
 
     with db_utils.transaction() as conn:
         classroom_id = db_utils.get_classroom_id_by_year(conn, year, branch)
         print(f"Using classroom for year {year} (id={classroom_id})")
-
-        school_cache = {}
-        exam_cache = {}
-        school_not_found_warnings = []
-        row_errors = []
-        admissions_updated = 0
-        exams_created = 0
-        exams_skipped = 0
-        results_created = 0
-        results_skipped = 0
-
-        for path, school_name, extra_headers, data_rows in parsed:
-            school_id = db_utils.find_school_by_name(conn, school_name, school_cache)
-            if school_id is None:
-                school_not_found_warnings.append(
-                    f"{path.name}: no school found matching {school_name!r}. File "
-                    "skipped."
-                )
-                continue
-
-            bank_id = db_utils.get_school_bank_id(conn, school_id)
-
-            # Resolve classroom_student_id per row; rows that fail are excluded
-            # from both the admissions update and the exam results creation.
-            resolved_rows: list[ResolvedOralRow] = []
-            for row in data_rows:
-                student_id = db_utils.find_student_by_name(
-                    conn, row.first_name, row.last_name
-                )
-                if student_id is None:
-                    row_errors.append(
-                        f"{path.name} row {row.row_idx}: no student found for "
-                        f"{row.first_name!r} {row.last_name!r}. Row skipped."
-                    )
-                    continue
-
-                classroom_student_id = db_utils.find_classroom_student(
-                    conn, classroom_id, student_id
-                )
-                if classroom_student_id is None:
-                    row_errors.append(
-                        f"{path.name} row {row.row_idx}: no classroom_student "
-                        "found for "
-                        f"{row.first_name!r} {row.last_name!r} in classroom "
-                        f"{classroom_id}. Row skipped."
-                    )
-                    continue
-
-                resolved_rows.append(ResolvedOralRow(row, classroom_student_id))
-
-                admission = db_utils.find_admission(
-                    conn, classroom_student_id, school_id
-                )
-                if admission is None:
-                    row_errors.append(
-                        f"{path.name} row {row.row_idx}: no admissions record "
-                        "found for "
-                        f"{row.first_name!r} {row.last_name!r} at "
-                        f"school_id={school_id}. "
-                        f"Admissions update skipped for this row."
-                    )
-                    continue
-
-                admission_id, written_points = admission
-                if row.total_oral is not None:
-                    oral_points = row.total_oral
-                elif row.total is not None and written_points is not None:
-                    oral_points = row.total - written_points
-                else:
-                    oral_points = None
-
-                db_utils.update_admission(
-                    conn,
-                    admission_id,
-                    oral_status=row.oral_status,
-                    rank=row.rank,
-                    total_points=row.total,
-                    average=row.average,
-                    oral_points=oral_points,
-                )
-                admissions_updated += 1
-
-            # Per-exam-column processing.
-            for col_idx, exam_name in enumerate(extra_headers):
-                column_values = [r.row.extra_values[col_idx] for r in resolved_rows]
-                if all(v is None for v in column_values):
-                    continue  # column entirely blank across resolved rows -> skip
-
-                exam_id, created = db_utils.get_or_create_exam(
-                    conn, exam_name, bank_id, FORMAT, exam_cache
-                )
-                if created:
-                    exams_created += 1
-                    print(
-                        f"Created exam: {exam_name!r} (id={exam_id}, "
-                        f"bank_id={bank_id}, format={FORMAT})"
-                    )
-                else:
-                    exams_skipped += 1
-
-                for resolved in resolved_rows:
-                    points = resolved.row.extra_values[col_idx]
-                    if points is None:
-                        continue
-                    _, created = db_utils.get_or_create_exam_result(
-                        conn, resolved.classroom_student_id, exam_id, points
-                    )
-                    if created:
-                        results_created += 1
-                    else:
-                        results_skipped += 1
+        result = write_oral_exam_results_and_admissions(conn, classroom_id, parsed)
 
     print(
         f"\nDone. {len(parsed)} file(s) processed, {skipped_empty} empty file(s) "
         "skipped.\n"
-        f"Admissions updated: {admissions_updated}.\n"
-        f"Exams created: {exams_created}, skipped: {exams_skipped}.\n"
-        f"Exam results created: {results_created}, skipped: {results_skipped}."
+        f"Admissions updated: {result.admissions_updated}.\n"
+        f"Exams created: {result.exams_created}, skipped: {result.exams_skipped}.\n"
+        f"Exam results created: {result.results_created}, "
+        f"skipped: {result.results_skipped}."
     )
 
-    if school_not_found_warnings:
+    if result.school_warnings:
         print("\nSchool warnings:")
-        for w in school_not_found_warnings:
+        for w in result.school_warnings:
             print(f"- {w}")
 
-    if row_errors:
+    if result.row_errors:
         print("\nRow errors:")
-        for e in row_errors:
+        for e in result.row_errors:
             print(f"- {e}")
 
 

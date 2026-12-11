@@ -15,6 +15,7 @@ from services.excel_utils import (
     has_input_files,
     named_columns,
     normalize_header_row,
+    pad_rows,
     raise_if_errors,
     read_xlsx_rows,
     validate_name_columns,
@@ -417,15 +418,21 @@ class TestValidateStudentSheets:
         validate_student_sheets(STUDENTS_FIXTURE, [Branch.PC])
 
 
+class TestPadRows:
+    def test_no_rows_stay_empty(self):
+        assert pad_rows([]) == []
+
+    def test_short_rows_are_padded_with_none_to_the_widest_row(self):
+        rows = [("Numéro", "Nom", "Prénom", "Centrale Lyon"), (2,), (3, "Durand")]
+
+        assert pad_rows(rows) == [
+            ("Numéro", "Nom", "Prénom", "Centrale Lyon"),
+            (2, None, None, None),
+            (3, "Durand", None, None),
+        ]
+
+
 class TestReadXlsxRows:
-    def test_rows_of_a_sheet_without_a_size_are_padded_to_the_header(self):
-        path = next((FIXTURES / "edge" / "unsized_sheets").rglob("*Statuts*.xlsx"))
-
-        rows = read_xlsx_rows(path)
-
-        assert rows[2] == (2, None, None, None, None)
-        assert rows[3] == (3, "Durand", "Chloé", "non admissible", None)
-
     def test_only_the_first_sheet_is_read(self, tmp_path):
         workbook = openpyxl.Workbook()
         workbook.active.append(["first", 1])
