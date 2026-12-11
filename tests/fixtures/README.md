@@ -47,7 +47,9 @@ Alice marked `r` (lowercase), a blank row, names and flags padded with spaces
 
 ## `edge/unsized_sheets/input`
 
-A written statuses file `(unsized)` saved without the sheet size (`<dimension>`),
-as some exports do, so openpyxl returns rows that stop at their last non-empty
-cell. It has a row holding only its Numéro, and Chloé's Centrale Nantes cell left
-empty.
+Files saved without the sheet size (`<dimension>`), as some exports do, so
+openpyxl returns rows that stop at their last non-empty cell:
+- a written statuses file `(unsized)` with a row holding only its Numéro, and
+  Chloé's Centrale Nantes cell left empty;
+- an oral results file for Centrale Lyon `(unsized)` where Bob's last exam
+  cell, Oral Physique, is empty.
