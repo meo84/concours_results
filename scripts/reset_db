@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+database=db/concours_results.db
+
+if [[ -e $database ]]; then
+  rm "$database"
+  echo "Deleted $database"
+else
+  echo "No database to delete"
+fi

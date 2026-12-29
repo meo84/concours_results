@@ -10,7 +10,7 @@ import sqlite3
 from collections.abc import Hashable, Iterator
 from contextlib import contextmanager
 
-from config import DB_PATH
+import config
 from models.admission import ExamFormat
 from models.classroom import Branch
 from models.text import normalize_name
@@ -22,11 +22,11 @@ def get_connection(create: bool = False) -> sqlite3.Connection:
     Raises FileNotFoundError if the database doesn't exist yet, unless `create`
     is set, in which case SQLite creates it.
     """
-    if not create and not DB_PATH.exists():
+    if not create and not config.paths.db.exists():
         raise FileNotFoundError(
-            f"Database not found at {DB_PATH}. Run init_db.py first."
+            f"Database not found at {config.paths.db}. Run init_db.py first."
         )
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(config.paths.db)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn

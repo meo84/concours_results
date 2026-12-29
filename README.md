@@ -10,25 +10,10 @@ The program:
 
 ## Setup
 
-Requires Python 3.11 or later (see https://www.python.org/downloads/ if not installed)
+Install Python 3.11 or later (see https://www.python.org/downloads/ if not installed).
+The first run sets up the rest: it creates a virtual environment in `.venv` and installs the dependencies.
 
-Create and activate a virtual environment, then install the dependencies.
-
-### macOS / Linux
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[dev]"
-```
-
-### Windows
-
-```bash
-py -m venv .venv
-.venv\Scripts\activate
-python -m pip install -e ".[dev]"
-```
+On Windows, run the commands in Git Bash.
 
 To inspect the SQLite database, you can install [DB Browser for SQLite](https://sqlitebrowser.org/dl/).
 
@@ -40,7 +25,7 @@ When written results are published,
 - fill out `input/students_{year}.xlsx` using `input/students_{year} (template).xlsx` - e.g. `students_2026.xlsx`
 - download expected input files to `./input/ecrits/` and run:
 ```bash
-python main.py
+scripts/get_results
 ```
 
 A summary per branch is written to `./output/Summary_{branch}_{year}.xlsx`.
@@ -52,7 +37,7 @@ The students file must then have one sheet per branch, and the written results o
 
 To run for one branch only:
 ```bash
-python main.py --branch PC
+scripts/get_results PC
 ```
 
 The students file must then have only that branch's sheet.
@@ -62,15 +47,36 @@ The students file must then have only that branch's sheet.
 When oral results are published,
 add expected input files to `./input/oraux` and re-run:
 ```bash
-python main.py
+scripts/get_results
 ```
 
 The summaries are updated in `./output/Summary_{branch}_{year}.xlsx`.
 
-## Deactivating the virtual environment
+## Starting from an empty database
+
+To delete the database:
+```bash
+scripts/reset_db
+```
+
+The next run rebuilds it from the files in `./input`.
+
+## Development
+
+Run `scripts/get_results` once to create the virtual environment.
+To run `pytest` and `ruff`, activate it first.
+
+macOS / Linux:
+```bash
+source .venv/bin/activate
+```
+
+Windows (Git Bash):
+```bash
+source .venv/Scripts/activate
+```
 
 When you're done:
-
 ```bash
 deactivate
 ```

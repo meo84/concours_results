@@ -13,7 +13,7 @@ Usage:
     python -m db.init_db
 """
 
-from config import DB_PATH
+import config
 from services import db_utils
 
 TABLES = [
@@ -142,7 +142,7 @@ def init_db() -> None:
             conn.executescript(TRIGGER_TEMPLATE.format(table=table))
     finally:
         conn.close()
-    print(f"Database ready at {DB_PATH}")
+    print(f"Database ready at {config.paths.db}")
 
 
 if __name__ == "__main__":

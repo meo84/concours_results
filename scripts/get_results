@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*)
+    system_python=py
+    venv_python=.venv/Scripts/python.exe
+    ;;
+  *)
+    system_python=python3
+    venv_python=.venv/bin/python
+    ;;
+esac
+
+create_venv() {
+  echo "Setting up .venv (first run only)..."
+  trap 'rm -rf .venv' EXIT
+  "$system_python" -m venv --clear .venv
+  "$venv_python" -m pip install -e ".[dev]"
+  trap - EXIT
+}
+
+if [[ ! -x $venv_python ]]; then
+  create_venv
+fi
+
+exec "$venv_python" main.py ${1:+--branch "$1"}
