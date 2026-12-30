@@ -11,7 +11,7 @@ from services.summarize_results import (
     N_SUB,
     NOTES_DATA_START_ROW,
 )
-from tests.helpers import copy_fixture_input, sheet_values
+from tests.helpers import copy_fixture_input, query, sheet_values, write_workbook
 
 YEAR = 2026
 
@@ -48,6 +48,18 @@ def notes_by_student(summary):
     }
 
 
+def write_weights(data_dir, *rows):
+    write_workbook(
+        data_dir / "input" / "oral_weights.xlsx",
+        [("Bank", "School", "oral_weights_total"), *rows],
+    )
+
+
+def lyon_oral_averages(summary):
+    lyon = admissions_by_student(summary, "Centrale Lyon")
+    return {name: cells["Moy oral"] for name, cells in lyon.items()}
+
+
 def test_fails_when_written_inputs_are_missing(data_dir):
     copy_fixture_input("pipeline", data_dir)
     shutil.rmtree(data_dir / "input" / "ecrits" / "notes_par_ecole")
@@ -73,6 +85,64 @@ def test_skips_oral_results_when_there_are_no_oral_inputs(data_dir, capsys):
     assert lyon["Alice Dupont"]["Total oral"] is None
 
 
+def test_stops_at_the_oral_stage_when_the_weights_file_is_missing(data_dir):
+    copy_fixture_input("pipeline", data_dir)
+    (data_dir / "input" / "oral_weights.xlsx").unlink()
+
+    with pytest.raises(FileNotFoundError, match="oral_weights.xlsx"):
+        run_pipeline(data_dir)
+
+    lyon = admissions_by_student(
+        data_dir / "output" / "Summary_PC_2026.xlsx", "Centrale Lyon"
+    )
+    assert lyon["Alice Dupont"]["Total écrit"] == 26.5
+    assert lyon["Alice Dupont"]["Total oral"] is None
+
+
+def test_saves_no_oral_result_when_the_weights_file_is_invalid(data_dir):
+    copy_fixture_input("pipeline", data_dir)
+    write_weights(data_dir, ("Centrale", "Centrale Lyon", 101))
+
+    with pytest.raises(ValueError, match="weight must be a whole number"):
+        run_pipeline(data_dir)
+
+    assert (
+        query(
+            "SELECT oral_points, oral_weight FROM admissions a "
+            "JOIN schools s ON s.id = a.school_id "
+            "WHERE oral_points IS NOT NULL OR oral_weight IS NOT NULL"
+        )
+        == []
+    )
+
+
+def test_averages_follow_a_corrected_then_blanked_weight(data_dir):
+    copy_fixture_input("pipeline", data_dir)
+    run_pipeline(data_dir)
+
+    write_weights(data_dir, ("Centrale", "Centrale Lyon", 4))
+    corrected = lyon_oral_averages(run_pipeline(data_dir))
+    write_weights(data_dir, ("Centrale", "Centrale Lyon", None))
+    blanked = lyon_oral_averages(run_pipeline(data_dir))
+
+    assert corrected["Alice Dupont"] == 3.5
+    assert blanked == {"Alice Dupont": None, "Bob Martin": None, "Chloé Durand": None}
+
+
+def test_ignores_weights_of_schools_without_results(data_dir, capsys):
+    copy_fixture_input("pipeline", data_dir)
+    write_weights(
+        data_dir,
+        ("Mines-Ponts", "Mines Paris", 100),
+        ("Centrale", "Centrale Lyon", 2),
+    )
+
+    summary = run_pipeline(data_dir)
+
+    assert lyon_oral_averages(summary)["Alice Dupont"] == 7
+    assert "Mines Paris" not in capsys.readouterr().out
+
+
 def test_summarizes_written_and_oral_results(data_dir):
     copy_fixture_input("pipeline", data_dir)
 
@@ -88,8 +158,10 @@ def test_summarizes_written_and_oral_results(data_dir):
         "Total écrit": 26.5,
         "Moy écrit": 13.25,
         "Total oral": 14,
-        "Moy oral": None,
+        "Moy oral": 7,
     }
+    assert lyon["Bob Martin"]["Moy oral"] == 4.75
+    assert lyon["Chloé Durand"]["Moy oral"] is None
     assert lyon["Bob Martin"]["Statut"] == "NC"
     assert lyon["Chloé Durand"]["Statut"] == "NA"
     assert nantes["Alice Dupont"]["Statut"] == "A"

@@ -81,6 +81,22 @@ def lyon_admissions():
     return [row for row in oral_admissions() if row[1] == "Centrale Lyon"]
 
 
+def set_lyon_weight(weight):
+    with db_utils.transaction() as conn:
+        school_id = db_utils.find_school_by_name(conn, "Centrale Lyon", {})
+        db_utils.set_school_oral_weight(conn, school_id, weight)
+
+
+def lyon_oral_averages():
+    return query(
+        "SELECT s.last_name, a.oral_average FROM admissions a "
+        "JOIN classroom_students cs ON cs.id = a.classroom_student_id "
+        "JOIN students s ON s.id = cs.student_id "
+        "JOIN schools sc ON sc.id = a.school_id "
+        "WHERE sc.name = 'Centrale Lyon' ORDER BY s.last_name"
+    )
+
+
 @pytest.fixture
 def previous_steps(data_dir):
     import_pipeline_written_stage(data_dir)
@@ -428,6 +444,80 @@ class TestWriting:
         assert summary.exams_created == 0
         assert summary.results_created == 0
         assert summary.results_skipped == 4
+
+
+class TestOralAverages:
+    def test_is_blank_when_the_school_has_no_weight(self, previous_steps):
+        write_lyon([ALICE, BOB])
+
+        assert lyon_oral_averages() == [
+            ("Dupont", None),
+            ("Durand", None),
+            ("Martin", None),
+        ]
+
+    def test_is_blank_for_a_student_without_oral_points(self, previous_steps):
+        set_lyon_weight(2)
+
+        write_lyon([ALICE])
+
+        assert ("Durand", None) in lyon_oral_averages()
+
+    def test_zero_oral_points_give_an_average_of_zero(self, previous_steps):
+        set_lyon_weight(2)
+        alice = OralRow(2, "Dupont", "Alice", "classé-e", 3, 26.5, 8, 0, [0, 0])
+
+        write_lyon([alice])
+
+        assert ("Dupont", 0) in lyon_oral_averages()
+
+    def test_is_cleared_when_the_weight_is_blanked(self, previous_steps):
+        set_lyon_weight(2)
+        write_lyon([ALICE])
+        set_lyon_weight(None)
+
+        write_lyon([ALICE])
+
+        assert ("Dupont", None) in lyon_oral_averages()
+
+    def test_other_classrooms_are_left_untouched(self, previous_steps):
+        set_lyon_weight(2)
+        with db_utils.transaction() as conn:
+            other_classroom_id, _ = db_utils.get_or_create_classroom(
+                conn, 2025, Branch.PC
+            )
+            student_id, _ = db_utils.get_or_create_student(conn, "Dan", "Petit")
+            classroom_student_id, _ = db_utils.get_or_create_classroom_student(
+                conn, other_classroom_id, student_id
+            )
+            school_id = db_utils.find_school_by_name(conn, "Centrale Lyon", {})
+            admission_id, _ = db_utils.get_or_create_admission(
+                conn, classroom_student_id, school_id, written_status="admissible"
+            )
+            db_utils.update_admission(conn, admission_id, oral_points=10)
+
+        write_lyon([ALICE])
+
+        assert ("Petit", None) in lyon_oral_averages()
+
+    def test_uses_the_oral_points_computed_from_the_total(self, previous_steps):
+        set_lyon_weight(2)
+        alice = OralRow(2, "Dupont", "Alice", "classé-e", 3, 40.5, 13.5, None, [15, 13])
+
+        write_lyon([alice])
+
+        assert ("Dupont", 7) in lyon_oral_averages()
+
+    def test_divides_oral_points_by_the_school_weight(self, previous_steps):
+        set_lyon_weight(2)
+
+        write_lyon([ALICE, BOB])
+
+        assert lyon_oral_averages() == [
+            ("Dupont", 7),
+            ("Durand", None),
+            ("Martin", 4.75),
+        ]
 
 
 class TestHappyPath:

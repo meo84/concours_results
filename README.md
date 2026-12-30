@@ -47,7 +47,10 @@ The students file must then have only that branch's sheet.
 ### Oral results
 
 When oral results are published,
-add expected input files to `./input/oraux` and re-run:
+- add expected input files to `./input/oraux`
+- check `input/oral_weights.xlsx`, which gives each school's total oral weight. It has three columns, `Bank`, `School` and `oral_weights_total`. A weight is a whole number from 1 to 100; leave it blank when unknown, and "Moy oral" stays blank for that school.
+
+Then re-run:
 ```bash
 scripts/get_results
 ```

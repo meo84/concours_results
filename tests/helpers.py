@@ -15,6 +15,7 @@ from services.import_oral_admission_statuses import import_oral_admission_status
 from services.import_oral_exam_results_and_admissions import (
     import_oral_exam_results_and_admissions,
 )
+from services.import_oral_weights import import_oral_weights
 from services.import_written_admission_scores import import_written_admission_scores
 from services.import_written_admission_statuses import (
     import_written_admission_statuses,
@@ -114,7 +115,9 @@ def import_pipeline_written_stage(data_dir: Path) -> None:
 
 
 def import_pipeline_oral_stage(data_dir: Path) -> None:
-    """Run the two oral steps on the pipeline fixture."""
+    """Run the three oral steps on the pipeline fixture."""
+    copy_fixture_input("pipeline", data_dir, only=(config.paths.oral_weights.name,))
+    import_oral_weights()
     copy_fixture_folder("pipeline", InputFolder.ORAL_STATUSES_PER_BANK, data_dir)
     import_oral_admission_statuses(2026, Branch.PC)
     copy_fixture_folder("pipeline", InputFolder.ORAL_ADMISSIONS_PER_SCHOOL, data_dir)

@@ -180,7 +180,7 @@ class TestAdmissionsTab:
         rows = sheet_values(summarize(data_dir), "Admissions")
 
         dupont, durand, martin = rows[ADMISSIONS_DATA_START_ROW - 1 :]
-        assert dupont[LYON] == (3, 40.5, 13.5, 26.5, 13.25, 14, None)
+        assert dupont[LYON] == (3, 40.5, 13.5, 26.5, 13.25, 14, 7)
         assert dict(zip(ADMISSION_ATTR_HEADERS, dupont[LYON])) == {
             "Statut": 3,
             "Total points": 40.5,
@@ -188,10 +188,10 @@ class TestAdmissionsTab:
             "Total écrit": 26.5,
             "Moy écrit": 13.25,
             "Total oral": 14,
-            "Moy oral": None,
+            "Moy oral": 7,
         }
         assert durand[LYON][0] == "NA"
-        assert martin[LYON] == ("NC", 30, 10, 20.5, 10.25, 9.5, None)
+        assert martin[LYON] == ("NC", 30, 10, 20.5, 10.25, 9.5, 4.75)
         assert [row[NANTES][0] for row in (dupont, durand, martin)] == [
             "A",
             "NA",

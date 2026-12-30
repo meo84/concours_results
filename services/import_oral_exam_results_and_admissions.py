@@ -67,6 +67,9 @@ Behavior:
             - for each row with a non-blank cell in that column (and a
               resolved classroom_student), find or create an exam_results
               record (classroom_student_id, exam_id, points)
+        - once all files are processed, set the oral_average of every
+          admission of the classroom to oral_points / the school's
+          oral_weight (blank when either is missing)
 
 Usage:
     python -m services.import_oral_exam_results_and_admissions 2026 --branch PC
@@ -361,6 +364,8 @@ def write_oral_exam_results_and_admissions(
         exam_counts += _write_exam_columns(
             conn, extra_headers, resolved_rows, bank_id, exam_cache
         )
+
+    db_utils.update_oral_averages(conn, classroom_id)
 
     return OralResultsSummary(
         admissions_updated=admissions_updated,

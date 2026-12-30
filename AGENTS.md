@@ -36,7 +36,7 @@ Append a version to the ID (`/org/project/<version>`) only when Context7 has one
 
 ## Personal data
 
-`input/**/*.xlsx`, `db/concours_results.db` and `output/Summary*.xlsx` contain real student data and are gitignored, as is the `tmp/` scratch folder. Only `input/students_{year} (template).xlsx` is tracked.
+`input/**/*.xlsx` (except the two tracked files below), `db/concours_results.db` and `output/Summary*.xlsx` contain real student data and are gitignored, as is the `tmp/` scratch folder. Only `input/students_{year} (template).xlsx` and `input/oral_weights.xlsx` are tracked; `oral_weights.xlsx` holds only school names and weights, no student data.
 
 Tests must never reach that data:
 - Read paths as `config.paths.<x>` at call time, never `from config import paths`. The autouse `data_dir` fixture swaps `config.paths` for a temporary root, and a copy taken at import would still point at the real files.
