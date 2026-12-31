@@ -403,6 +403,16 @@ class TestWriting:
         assert "row 2: no admissions record found for 'Alice' 'Dupont'" in error
         assert summary.admissions_updated == 1
 
+    def test_grand_admissible_exempt_from_orals_has_no_oral_points(
+        self, previous_steps
+    ):
+        alice = OralRow(2, "Dupont", "Alice", "classé-e", 3, 26.5, 8, None, [None] * 2)
+
+        write_lyon([alice])
+
+        dupont = ("Dupont", "Centrale Lyon", "classé-e", 3, 26.5, 8, None)
+        assert dupont in lyon_admissions()
+
     def test_oral_points_fall_back_to_total_minus_written_points(self, previous_steps):
         alice = OralRow(2, "Dupont", "Alice", "classé-e", 3, 40.5, 13.5, None, [15, 13])
         bob = OralRow(3, "Martin", "Bob", "non classé-e", None, 30, 10, None, [9, 10])

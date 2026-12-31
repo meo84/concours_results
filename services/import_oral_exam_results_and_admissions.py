@@ -56,7 +56,10 @@ Behavior:
                 average       <- Moyenne
                 oral_points   <- Total oral if provided, else
                                  total_points (this file's Total) minus the
-                                 admission's existing written_points
+                                 admission's existing written_points.
+                                 Left blank when the two are equal: the
+                                 student is "grand admissible", exempt from
+                                 the oral exams
         - for each column after the 9 validated columns: if every row in
           the file has a blank cell in that column, it's skipped entirely
           (no exam is created for it). Otherwise:
@@ -232,6 +235,17 @@ class OralResultsSummary:
     row_errors: tuple[str, ...]
 
 
+def _oral_points(row: OralRow, written_points: float | None) -> float | None:
+    if row.total_oral is not None:
+        return row.total_oral
+    if row.total is None or written_points is None:
+        return None
+    is_grand_admissible = row.total == written_points
+    if is_grand_admissible:
+        return None
+    return row.total - written_points
+
+
 def _write_exam_columns(
     conn,
     exam_names: list[str],
@@ -343,13 +357,6 @@ def write_oral_exam_results_and_admissions(
                 continue
 
             admission_id, written_points = admission
-            if row.total_oral is not None:
-                oral_points = row.total_oral
-            elif row.total is not None and written_points is not None:
-                oral_points = row.total - written_points
-            else:
-                oral_points = None
-
             db_utils.update_admission(
                 conn,
                 admission_id,
@@ -357,7 +364,7 @@ def write_oral_exam_results_and_admissions(
                 rank=row.rank,
                 total_points=row.total,
                 average=row.average,
-                oral_points=oral_points,
+                oral_points=_oral_points(row, written_points),
             )
             admissions_updated += 1
 
