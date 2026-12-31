@@ -85,11 +85,11 @@ deactivate
 
 ### Locked versions
 
-`requirements.txt` pins the version of every dependency.
-After changing the dependencies in `pyproject.toml`, regenerate it with [pip-tools](https://github.com/pypa/pip-tools)
+`requirements.txt` pins the exact version of every dependency.
+Dependabot updates it in its own pull requests.
+
+If you change the dependencies in `pyproject.toml` yourself, regenerate it with [pip-tools](https://github.com/pypa/pip-tools)
 under Python 3.11, the oldest supported version, so that the pins install on all of them:
 ```bash
 pip-compile --extra=dev --output-file=requirements.txt --strip-extras pyproject.toml
 ```
-
-Add `--upgrade` to move to the latest versions.

@@ -26,8 +26,8 @@ Append a version to the ID (`/org/project/<version>`) only when Context7 has one
 | Python (language and standard library) | `/python/cpython` | versioned, e.g. `3.14` | Covers `sqlite3`, `enum.StrEnum`, `dataclasses`, `argparse`, `unicodedata`. `requires-python` is `>=3.11`, so check "Added in version" notes before using newer features. |
 | openpyxl | `/websites/openpyxl_readthedocs_io_en_stable` | latest only | Reads the input `.xlsx` files and writes the summary workbook (`openpyxl.styles`, `openpyxl.utils`). |
 | SQLite | `/websites/sqlite_docs` | latest only | SQL dialect of `db/init_db.py`: `CREATE ... IF NOT EXISTS`, the `updated_at` triggers, indexes. |
-| pytest | `/pytest-dev/pytest` | latest only | Test runner and fixtures (`tmp_path`, `monkeypatch`, `capsys`). We pin `pytest~=9.1`. |
-| Ruff | `/websites/astral_sh_ruff` | latest only | Rule codes and `[tool.ruff]` settings. We pin `ruff~=0.16.8`. |
+| pytest | `/pytest-dev/pytest` | latest only | Test runner and fixtures (`tmp_path`, `monkeypatch`, `capsys`). |
+| Ruff | `/websites/astral_sh_ruff` | latest only | Rule codes and `[tool.ruff]` settings. |
 
 ## The real database
 
