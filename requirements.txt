@@ -18,5 +18,5 @@ pygments==2.21.1
     # via pytest
 pytest==9.2.0
     # via concours-results (pyproject.toml)
-ruff==0.16.10
+ruff==0.17.8
     # via concours-results (pyproject.toml)
