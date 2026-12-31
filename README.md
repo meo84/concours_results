@@ -12,6 +12,8 @@ The program:
 
 Install Python 3.11 or later (see https://www.python.org/downloads/ if not installed).
 The first run sets up the rest: it creates a virtual environment in `.venv` and installs the dependencies.
+When the project's locked versions change, the next run updates the packages automatically.
+If the update fails (e.g. offline), the program runs with the installed packages and tries again on the next run.
 
 On Windows, run the commands in Git Bash.
 
@@ -80,3 +82,14 @@ When you're done:
 ```bash
 deactivate
 ```
+
+### Locked versions
+
+`requirements.txt` pins the version of every dependency.
+After changing the dependencies in `pyproject.toml`, regenerate it with [pip-tools](https://github.com/pypa/pip-tools)
+under Python 3.11, the oldest supported version, so that the pins install on all of them:
+```bash
+pip-compile --extra=dev --output-file=requirements.txt --strip-extras pyproject.toml
+```
+
+Add `--upgrade` to move to the latest versions.

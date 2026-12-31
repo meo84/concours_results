@@ -13,9 +13,11 @@ jobs:
       - uses: astral-sh/ruff-action@v3
         with:
           args: check
+          version-file: requirements.txt
       - uses: astral-sh/ruff-action@v3
         with:
           args: format --check
+          version-file: requirements.txt
 
   pytest:
     runs-on: ubuntu-latest
@@ -24,5 +26,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install -e ".[dev]"
+      - run: python -m pip install -e ".[dev]" -c requirements.txt
       - run: pytest

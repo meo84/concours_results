@@ -13,16 +13,31 @@ case "$(uname -s)" in
     ;;
 esac
 
+installed_lock=.venv/requirements.txt
+
+install_packages() {
+  "$venv_python" -m pip install -e ".[dev]" -c requirements.txt &&
+    cp requirements.txt "$installed_lock"
+}
+
 create_venv() {
   echo "Setting up .venv (first run only)..."
   trap 'rm -rf .venv' EXIT
   "$system_python" -m venv --clear .venv
-  "$venv_python" -m pip install -e ".[dev]"
+  install_packages
   trap - EXIT
+}
+
+update_packages() {
+  echo "Updating packages..."
+  install_packages ||
+    echo "Warning: could not update the packages, using the installed ones." >&2
 }
 
 if [[ ! -x $venv_python ]]; then
   create_venv
+elif ! cmp -s requirements.txt "$installed_lock"; then
+  update_packages
 fi
 
 exec "$venv_python" main.py ${1:+--branch "$1"}
