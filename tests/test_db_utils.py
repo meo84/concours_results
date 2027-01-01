@@ -294,6 +294,24 @@ class TestSchools:
         assert db_utils.get_school_bank_id(conn, school_id) == bank_id
 
 
+class TestSetSchoolOralWeight:
+    @pytest.mark.parametrize("weight", [0, 101])
+    def test_weight_outside_1_to_100_is_rejected(self, conn, weight):
+        school_id = make_school(conn)
+
+        with pytest.raises(sqlite3.IntegrityError):
+            db_utils.set_school_oral_weight(conn, school_id, weight)
+
+    def test_stores_and_clears_the_weight(self, conn):
+        school_id = make_school(conn)
+        sql = "SELECT oral_weight FROM schools WHERE id = ?"
+
+        db_utils.set_school_oral_weight(conn, school_id, 100)
+        assert conn.execute(sql, (school_id,)).fetchone()[0] == 100
+        db_utils.set_school_oral_weight(conn, school_id, None)
+        assert conn.execute(sql, (school_id,)).fetchone()[0] is None
+
+
 class TestGetOrCreateExam:
     def test_exams_are_scoped_to_their_bank(self, conn):
         bank_a = make_bank(conn, "Centrale")

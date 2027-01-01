@@ -36,11 +36,13 @@ CREATE TABLE IF NOT EXISTS banks (
 );
 
 CREATE TABLE IF NOT EXISTS schools (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    name       TEXT NOT NULL UNIQUE,
-    bank_id    INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL UNIQUE,
+    bank_id     INTEGER NOT NULL,
+    oral_weight INTEGER
+        CHECK (oral_weight IS NULL OR oral_weight BETWEEN 1 AND 100),
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (bank_id) REFERENCES banks (id)
 );
 
@@ -102,7 +104,6 @@ CREATE TABLE IF NOT EXISTS exams (
     name       TEXT NOT NULL,
     topic      TEXT,
     format     TEXT,
-    weight     REAL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (bank_id) REFERENCES banks (id),

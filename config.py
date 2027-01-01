@@ -35,6 +35,10 @@ class Paths:
         return self.input / folder
 
     @property
+    def oral_weights(self) -> Path:
+        return self.input / "oral_weights.xlsx"
+
+    @property
     def output(self) -> Path:
         return self.root / "output"
 

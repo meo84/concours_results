@@ -16,6 +16,9 @@ with two oral exams, "Oral Maths" and "Oral Physique".
 Oral exam points: Alice 15 in Oral Maths and 13 in Oral Physique, Bob 9 and 10,
 Chloé none.
 
+`oral_weights.xlsx` gives Centrale Lyon a weight of 2 and leaves Centrale
+Nantes blank, so the expected Lyon oral averages are Alice 7 and Bob 4.75.
+
 Expected summary statuses: Alice A at Nantes and rank 3 at Lyon, Bob NA at
 Nantes and NC at Lyon, Chloé NA at both.
 

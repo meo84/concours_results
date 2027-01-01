@@ -433,6 +433,33 @@ def get_school_bank_id(conn: sqlite3.Connection, school_id: int) -> int:
     return row[0]
 
 
+def set_school_oral_weight(
+    conn: sqlite3.Connection, school_id: int, weight: int | None
+) -> None:
+    conn.execute(
+        "UPDATE schools SET oral_weight = ? WHERE id = ?;", (weight, school_id)
+    )
+
+
+def update_oral_averages(conn: sqlite3.Connection, classroom_id: int) -> None:
+    """Derive every oral_average of a classroom from its points and weights.
+
+    A missing weight or missing points gives a NULL average.
+    """
+    conn.execute(
+        """
+        UPDATE admissions
+        SET oral_average = oral_points / (
+            SELECT oral_weight FROM schools WHERE schools.id = admissions.school_id
+        )
+        WHERE classroom_student_id IN (
+            SELECT id FROM classroom_students WHERE classroom_id = ?
+        );
+        """,
+        (classroom_id,),
+    )
+
+
 def get_or_create_admission(
     conn: sqlite3.Connection,
     classroom_student_id: int,

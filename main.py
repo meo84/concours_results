@@ -13,6 +13,7 @@ from services.import_oral_admission_statuses import import_oral_admission_status
 from services.import_oral_exam_results_and_admissions import (
     import_oral_exam_results_and_admissions,
 )
+from services.import_oral_weights import import_oral_weights
 from services.import_written_admission_scores import import_written_admission_scores
 from services.import_written_admission_statuses import import_written_admission_statuses
 from services.import_written_exam_results import import_written_exam_results
@@ -27,6 +28,7 @@ def process_written_results(year: int, branch: Branch) -> None:
 
 
 def process_oral_results(year: int, branch: Branch) -> None:
+    import_oral_weights()
     import_oral_admission_statuses(year, branch)
     import_oral_exam_results_and_admissions(year, branch)
     summarize_results(year, branch)
